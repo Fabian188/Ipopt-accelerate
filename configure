@@ -686,6 +686,8 @@ BIT32FCOMMENT
 BITS_PER_POINTER
 HAVE_WSMP_FALSE
 HAVE_WSMP_TRUE
+HAVE_ACCELERATE_FALSE
+HAVE_ACCELERATE_TRUE
 COIN_HAS_SPRAL_FALSE
 COIN_HAS_SPRAL_TRUE
 HAVE_PARDISO_MKL_FALSE
@@ -921,6 +923,7 @@ enable_pardisomkl
 with_spral
 with_spral_lflags
 with_spral_cflags
+enable_accelerate
 with_wsmp
 enable_inexact_solver
 enable_java
@@ -1605,6 +1608,8 @@ Optional Features:
                           initalizes (finalizes) MPI if the MPI version of
                           MUMPS is linked
   --disable-pardisomkl    disable check for MKL version of Pardiso in Lapack
+  --disable-accelerate    disable check for sparse solvers in the Accelerate
+                          framework from Apple
   --enable-inexact-solver enable inexact linear solver version EXPERIMENTAL!
                           (default: no)
   --disable-java          disable building of Java interface
@@ -27659,6 +27664,91 @@ fi
 
 fi
 
+##############
+# ACCELERATE #
+##############
+
+# Check whether --enable-accelerate was given.
+if test ${enable_accelerate+y}
+then :
+  enableval=$enable_accelerate; case "$enableval" in
+     no | yes) ;;
+     *)
+       as_fn_error $? "invalid argument for --enable-accelerate: $enableval" "$LINENO" 5;;
+   esac
+   checkaccelerate=$enableval
+else case e in #(
+  e) checkaccelerate=yes ;;
+esac
+fi
+
+
+# check for Accelerate only if building for double precision and 32-bit integers
+# SparseGetInertia is available since macOS 13, the warning flag makes the check fail for older deployment targets
+have_accelerate=no
+if test $checkaccelerate$precision$intsize = yesdouble32 ; then
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for sparse solvers with inertia in Accelerate framework" >&5
+printf %s "checking for sparse solvers with inertia in Accelerate framework... " >&6; }
+  ac_ext=cpp
+ac_cpp='$CXXCPP $CPPFLAGS'
+ac_compile='$CXX -c $CXXFLAGS $CPPFLAGS conftest.$ac_ext >&5'
+ac_link='$CXX -o conftest$ac_exeext $CXXFLAGS $CPPFLAGS $LDFLAGS conftest.$ac_ext $LIBS >&5'
+ac_compiler_gnu=$ac_cv_cxx_compiler_gnu
+
+  accelerate_save_LIBS="$LIBS"
+  accelerate_save_CXXFLAGS="$CXXFLAGS"
+  LIBS="-framework Accelerate $LIBS"
+  CXXFLAGS="$CXXFLAGS -Werror=unguarded-availability-new"
+  cat confdefs.h - <<_ACEOF >conftest.$ac_ext
+/* end confdefs.h.  */
+#include <Accelerate/Accelerate.h>
+#ifdef F77_DUMMY_MAIN
+
+#  ifdef __cplusplus
+     extern "C"
+#  endif
+   int F77_DUMMY_MAIN() { return 1; }
+
+#endif
+int
+main (void)
+{
+int num; SparseGetInertia(SparseOpaqueFactorization_Double(), &num, &num, &num);
+  ;
+  return 0;
+}
+_ACEOF
+if ac_fn_cxx_try_link "$LINENO"
+then :
+  have_accelerate=yes
+     IPOPTLIB_LFLAGS="-framework Accelerate $IPOPTLIB_LFLAGS"
+
+printf "%s\n" "#define IPOPT_HAS_ACCELERATE 1" >>confdefs.h
+
+
+fi
+rm -f core conftest.err conftest.$ac_objext conftest.beam \
+    conftest$ac_exeext conftest.$ac_ext
+  LIBS="$accelerate_save_LIBS"
+  CXXFLAGS="$accelerate_save_CXXFLAGS"
+  ac_ext=c
+ac_cpp='$CPP $CPPFLAGS'
+ac_compile='$CC -c $CFLAGS $CPPFLAGS conftest.$ac_ext >&5'
+ac_link='$CC -o conftest$ac_exeext $CFLAGS $CPPFLAGS $LDFLAGS conftest.$ac_ext $LIBS >&5'
+ac_compiler_gnu=$ac_cv_c_compiler_gnu
+
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $have_accelerate" >&5
+printf "%s\n" "$have_accelerate" >&6; }
+fi
+ if test $have_accelerate = yes; then
+  HAVE_ACCELERATE_TRUE=
+  HAVE_ACCELERATE_FALSE='#'
+else
+  HAVE_ACCELERATE_TRUE='#'
+  HAVE_ACCELERATE_FALSE=
+fi
+
+
 ########
 # WSMP #
 ########
@@ -28440,7 +28530,7 @@ else case e in #(
 JAVA_TEST=Test.java
 CLASS_TEST=Test.class
 cat << \EOF > $JAVA_TEST
-/* #line 28443 "configure" */
+/* #line 28533 "configure" */
 public class Test {
 }
 EOF
@@ -29856,6 +29946,10 @@ Usually this means the macro was only invoked conditionally." "$LINENO" 5
 fi
 if test -z "${COIN_HAS_SPRAL_TRUE}" && test -z "${COIN_HAS_SPRAL_FALSE}"; then
   as_fn_error $? "conditional \"COIN_HAS_SPRAL\" was never defined.
+Usually this means the macro was only invoked conditionally." "$LINENO" 5
+fi
+if test -z "${HAVE_ACCELERATE_TRUE}" && test -z "${HAVE_ACCELERATE_FALSE}"; then
+  as_fn_error $? "conditional \"HAVE_ACCELERATE\" was never defined.
 Usually this means the macro was only invoked conditionally." "$LINENO" 5
 fi
 if test -z "${HAVE_WSMP_TRUE}" && test -z "${HAVE_WSMP_FALSE}"; then
